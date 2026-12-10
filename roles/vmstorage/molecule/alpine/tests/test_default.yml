@@ -1,0 +1,55 @@
+service:
+  "vmstorage":
+    enabled: true
+    running: true
+
+port:
+  tcp:8482:
+    listening: true
+  tcp:8400:
+    listening: true
+  tcp:8401:
+    listening: true
+
+user:
+  victoriametrics:
+    exists: true
+    shell: /sbin/nologin
+
+file:
+  /etc/init.d/vmstorage:
+    exists: true
+    mode: "0755"
+    owner: root
+    group: root
+    contains:
+      - '/^#!\/sbin\/openrc-run$/'
+      - '/^supervisor="supervise-daemon"$/'
+      - '/^command="\/usr\/local\/bin\/vmstorage-prod"$/'
+  /etc/conf.d/vmstorage:
+    exists: true
+    mode: "0600"
+    owner: root
+    group: root
+    contains:
+      - "/^command_user=victoriametrics:victoriametrics$/"
+      - "/^command_args=-envflag\\.enable$/"
+      - "/^export storageDataPath=\\/var\\/lib\\/vmstorage$/"
+      - "/^export retentionPeriod=/"
+  # The systemd unit and its environment file must not be created on an
+  # OpenRC host; the flags are in conf.d instead.
+  /etc/systemd/system/vmstorage.service:
+    exists: false
+  /opt/victoriametrics-vmstorage/vmstorage.conf:
+    exists: false
+
+http:
+  "http://127.0.0.1:8482/health":
+    status: 200
+
+# The binary has to run as the service user, not as root.
+command:
+  "ps -o user,args | grep '[v]mstorage-prod'":
+    exit-status: 0
+    stdout:
+      - "/^victoria /"

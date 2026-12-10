@@ -7,10 +7,32 @@
     group: root
     mode: "0644"
   notify: Restart vmselect service
+  when: ansible_facts['service_mgr'] == 'systemd'
 
-- name: "Systemd | ensure vmselect service is enabled" # noqa: no-handler
+- name: "OpenRC | Copy vmselect init script"
+  ansible.builtin.template:
+    src: vmselect.openrc.j2
+    dest: "/etc/init.d/{{ vmselect_service_name }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart vmselect service
+  when: ansible_facts['service_mgr'] == 'openrc'
+
+- name: "OpenRC | Copy vmselect conf.d file"
+  ansible.builtin.template:
+    src: vmselect.confd.j2
+    dest: "/etc/conf.d/{{ vmselect_service_name }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: "{{ vmselect_ansible_no_log }}"
+  notify: Restart vmselect service
+  when: ansible_facts['service_mgr'] == 'openrc'
+
+- name: "Ensure vmselect service is enabled" # noqa: no-handler
   become: true
-  ansible.builtin.systemd:
+  ansible.builtin.service:
     name: "{{ vmselect_service_name }}"
     enabled: true
 
@@ -31,6 +53,7 @@
     mode: "0644"
   no_log: "{{ vmselect_ansible_no_log }}"
   notify: Restart vmselect service
+  when: ansible_facts['service_mgr'] == 'systemd'
 
 - name: Prepare cache dir
   ansible.builtin.file:

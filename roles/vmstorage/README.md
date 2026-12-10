@@ -25,10 +25,10 @@ The following table lists the configurable parameters of the roles and their def
 | vmstorage_bin_dir                     | Location for binary file                                                                                                   | `/usr/local/bin`                                                                                            |
 | vmstorage_config                      | Config parameters to be passed via environment variables                                                                   | See [defaults.yml](./defaults/main.yml)                                                                     |
 | vmstorage_data_dir                    | Data directory to use for vmstorage                                                                                        | `"/var/lib/vmstorage"`                                                                                      |
-| vmstorage_exec_start_post             | Post start hook for systemd unit                                                                                           | `""`                                                                                                        |
-| vmstorage_exec_stop                   | Stop command for systemd unit                                                                                              | `""`                                                                                                        |
+| vmstorage_exec_start_post             | Post start hook (systemd `ExecStartPost`, OpenRC `start_post`).                                                            | `""`                                                                                                        |
+| vmstorage_exec_stop                   | Stop command (systemd `ExecStop`, OpenRC `stop_pre`).                                                                      | `""`                                                                                                        |
 | vmstorage_install_download_to_control | Whether use control or remote host to download installation archive                                                        | `false`                                                                                                      |
-| vmstorage_systemd_protect_home        | Configure Systemd home protection. See See https://www.freedesktop.org/software/systemd/man/systemd.exec.html#ProtectHome= | `"yes"`                                                                                                     |
+| vmstorage_systemd_protect_home        | Configure Systemd home protection. Ignored with OpenRC. See See https://www.freedesktop.org/software/systemd/man/systemd.exec.html#ProtectHome= | `"yes"`                                                                                                     |
 | vmstorage_ansible_no_log              | Hide output (including `--diff`) of tasks that handle the license key. Falls back to `vm_ansible_no_log`, which sets it for all roles at once | `true`  |
 | vm_proxy_http                         | Sets environment for downloading archive                                                                                   | `""`                                                                                                        |
 | vm_proxy_https                        | Sets environment for downloading archive                                                                                   | `""`                                                                                                        |
@@ -45,3 +45,18 @@ vmstorage_config:
   storageDataPath: "/var/lib/vmstorage"
   storage_minFreeDiskSpaceBytes: "1GB"  # corresponds to -storage.minFreeDiskSpaceBytes flag
 ```
+
+## OpenRC
+
+On hosts where Ansible detects OpenRC (`ansible_service_mgr` is `openrc`, for example Alpine Linux) the role installs:
+
+- `/etc/init.d/{{ vmstorage_service_name }}` - init script which runs the binary with `supervise-daemon`, so that it is restarted after a crash, and sends its output to syslog.
+- `/etc/conf.d/{{ vmstorage_service_name }}` - settings rendered from the role variables: the user and group, and `vmstorage_config` exported as environment variables. Mode `0600`.
+
+`{{ vmstorage_config_dir }}/vmstorage.conf` is not written on OpenRC hosts; `vmstorage_config` goes to the conf.d file instead, with each value quoted for the shell. A `.` in a `vmstorage_config` key is replaced with `_`, since shell variable names cannot contain dots.
+
+The service user is created with the `/sbin/nologin` shell. `vmstorage_exec_start_post` and `vmstorage_exec_stop` run as root, not as the service user.
+
+The systemd specific hardening options (`ProtectSystem`, `ProtectHome` and similar) have no OpenRC equivalent; the service only gets `no_new_privs`.
+
+Ansible needs Python and GNU tar on the target host: `apk add python3 tar`.

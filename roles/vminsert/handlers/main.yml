@@ -4,3 +4,11 @@
     daemon_reload: true
     name: "{{ vminsert_service_name }}"
     state: restarted
+  when: ansible_facts['service_mgr'] == 'systemd'
+
+- name: Restart vminsert service on OpenRC
+  ansible.builtin.service:
+    name: "{{ vminsert_service_name }}"
+    state: restarted
+  listen: Restart vminsert service
+  when: ansible_facts['service_mgr'] == 'openrc'

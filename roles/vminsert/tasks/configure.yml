@@ -7,10 +7,32 @@
     group: root
     mode: "0644"
   notify: Restart vminsert service
+  when: ansible_facts['service_mgr'] == 'systemd'
 
-- name: "Systemd | ensure vminsert service is enabled" # noqa: no-handler
+- name: "OpenRC | Copy vminsert init script"
+  ansible.builtin.template:
+    src: vminsert.openrc.j2
+    dest: "/etc/init.d/{{ vminsert_service_name }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart vminsert service
+  when: ansible_facts['service_mgr'] == 'openrc'
+
+- name: "OpenRC | Copy vminsert conf.d file"
+  ansible.builtin.template:
+    src: vminsert.confd.j2
+    dest: "/etc/conf.d/{{ vminsert_service_name }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: "{{ vminsert_ansible_no_log }}"
+  notify: Restart vminsert service
+  when: ansible_facts['service_mgr'] == 'openrc'
+
+- name: "Ensure vminsert service is enabled" # noqa: no-handler
   become: true
-  ansible.builtin.systemd:
+  ansible.builtin.service:
     name: "{{ vminsert_service_name }}"
     enabled: true
 
@@ -42,3 +64,4 @@
     mode: "0644"
   no_log: "{{ vminsert_ansible_no_log }}"
   notify: Restart vminsert service
+  when: ansible_facts['service_mgr'] == 'systemd'

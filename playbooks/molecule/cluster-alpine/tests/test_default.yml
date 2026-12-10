@@ -1,0 +1,51 @@
+service:
+  "vmstorage":
+    enabled: true
+    running: true
+  "vminsert":
+    enabled: true
+    running: true
+  "vmselect":
+    enabled: true
+    running: true
+  "vmauth":
+    enabled: true
+    running: true
+
+port:
+  tcp:8400:
+    listening: true
+  tcp:8401:
+    listening: true
+  tcp:8482:
+    listening: true
+  tcp:8480:
+    listening: true
+  tcp:8481:
+    listening: true
+  tcp:8427:
+    listening: true
+
+# Write a sample through vminsert and read it back through vmselect, then
+# through vmauth. A new sample becomes searchable after a few seconds, so poll.
+command:
+  insert-and-query:
+    exec: >-
+      sh -c '
+      wget -qO- --post-data="openrc_cluster_test{job=\"molecule\"} 42"
+      http://127.0.0.1:8480/insert/0/prometheus/api/v1/import/prometheus || exit 1;
+      for i in $(seq 60); do
+      wget -qO- "http://127.0.0.1:8481/select/0/prometheus/api/v1/export?match[]=openrc_cluster_test"
+      | grep -q "\"values\":\[42\]" && exit 0; sleep 1;
+      done; exit 1'
+    exit-status: 0
+    timeout: 90000
+  query-via-vmauth:
+    exec: >-
+      sh -c '
+      for i in $(seq 60); do
+      wget -qO- "http://127.0.0.1:8427/select/0/prometheus/api/v1/export?match[]=openrc_cluster_test"
+      | grep -q "\"values\":\[42\]" && exit 0; sleep 1;
+      done; exit 1'
+    exit-status: 0
+    timeout: 90000

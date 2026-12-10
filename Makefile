@@ -4,7 +4,7 @@ ROLES := vmsingle vmagent vmalert vminsert vmstorage vmselect vmauth vlsingle vl
 ENTERPRISE_ROLES := vmsingle vmagent vmalert vminsert vmstorage vmselect vmauth vlsingle vlagent
 
 # Roles that support OpenRC and have an alpine scenario
-ALPINE_ROLES := vmsingle vmagent vmalert vlagent vtagent vlsingle vtsingle vmauth
+ALPINE_ROLES := vmsingle vmagent vmalert vlagent vtagent vlsingle vtsingle vmauth vmstorage vminsert vmselect
 
 init-venv:
 	python3 -m venv .venv; \
@@ -88,7 +88,7 @@ molecule-destroy: $(addprefix molecule-destroy-,$(ROLES)) molecule-destroy-clust
 molecule-destroy-enterprise: $(addprefix molecule-destroy-,$(addsuffix -enterprise,$(ENTERPRISE_ROLES))) molecule-destroy-cluster-integration-enterprise
 molecule-destroy-proxy: $(addprefix molecule-destroy-,$(addsuffix -proxy,$(ROLES)))
 molecule-destroy-download-to-control: $(addprefix molecule-destroy-,$(addsuffix -download-to-control,$(ROLES)))
-molecule-destroy-alpine: $(addprefix molecule-destroy-,$(addsuffix -alpine,$(ALPINE_ROLES)))
+molecule-destroy-alpine: $(addprefix molecule-destroy-,$(addsuffix -alpine,$(ALPINE_ROLES))) molecule-destroy-cluster-integration-alpine
 
 molecule-converge-selinux:
 	MOLECULE_DISTRO=rockylinux10 $(MAKE) molecule-converge
@@ -115,6 +115,14 @@ molecule-destroy-cluster-integration:
 molecule-destroy-cluster-integration-enterprise:
 	. .venv/bin/activate; \
 	cd playbooks/ && molecule destroy -s cluster-enterprise
+
+molecule-converge-cluster-integration-alpine:
+	. .venv/bin/activate; \
+	cd playbooks/ && molecule converge -s cluster-alpine && molecule verify -s cluster-alpine
+
+molecule-destroy-cluster-integration-alpine:
+	. .venv/bin/activate; \
+	cd playbooks/ && molecule destroy -s cluster-alpine
 
 molecule-converge-vlcluster-integration:
 	. .venv/bin/activate; \
