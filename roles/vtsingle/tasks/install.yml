@@ -11,7 +11,7 @@
     name: "{{ vtsingle_system_user }}"
     groups: "{{ vtsingle_system_group }}"
     append: true
-    shell: /usr/sbin/nologin
+    shell: "{{ '/sbin/nologin' if ansible_facts['service_mgr'] == 'openrc' else '/usr/sbin/nologin' }}"
     system: true
     createhome: false
   when: vtsingle_system_user != "root"

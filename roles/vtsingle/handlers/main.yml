@@ -1,6 +1,6 @@
 # handlers file for VictoriaTraces
 ---
 - name: Restart VictoriaTraces service
-  ansible.builtin.systemd:
+  ansible.builtin.service:
     name: "{{ vtsingle_service_name }}"
     state: restarted

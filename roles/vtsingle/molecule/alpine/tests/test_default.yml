@@ -1,0 +1,51 @@
+service:
+  "victoriatraces":
+    enabled: true
+    running: true
+
+port:
+  tcp:10428:
+    listening: true
+
+user:
+  victoriatraces:
+    exists: true
+    shell: /sbin/nologin
+
+group:
+  victoriatraces:
+    exists: true
+
+file:
+  /etc/init.d/victoriatraces:
+    exists: true
+    mode: "0755"
+    owner: root
+    group: root
+    contains:
+      - '/^#!\/sbin\/openrc-run$/'
+      - '/^supervisor="supervise-daemon"$/'
+      - '/^command="\/usr\/local\/bin\/victoria-traces-prod"$/'
+  /etc/conf.d/victoriatraces:
+    exists: true
+    mode: "0600"
+    owner: root
+    group: root
+    contains:
+      - "/^command_user=victoriatraces:victoriatraces$/"
+      - "/^command_args='.*-storageDataPath=\\/tmp\\/victoria-traces\\/ .*-retentionPeriod=6/"
+      - "/^rc_ulimit=\"-n [0-9]+\"$/"
+  # The systemd unit must not be created on an OpenRC host.
+  /etc/systemd/system/victoriatraces.service:
+    exists: false
+
+http:
+  "http://127.0.0.1:10428/health":
+    status: 200
+
+# The binary has to run as the service user, not as root.
+command:
+  "ps -o user,args | grep '[v]ictoria-traces-prod'":
+    exit-status: 0
+    stdout:
+      - "/^victoria /"
