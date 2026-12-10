@@ -35,6 +35,16 @@
           path discards whatever you keep in vlagent_service_envflag_file - including
           secrets - and collapses the override the two-file layout provides.
 
+    - name: Ensure existence of envflag file directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ vlagent_service_envflag_data_file | dirname }}"
+        - "{{ vlagent_service_envflag_file | dirname }}"
+      when: ansible_facts['service_mgr'] == 'openrc'
+
     - name: Configure envflag data file
       ansible.builtin.template:
         src: envflag.env.j2
@@ -66,6 +76,7 @@
   register: config_template
   no_log: "{{ vlagent_ansible_no_log }}"
   notify: Restart VLagent service
+  when: ansible_facts['service_mgr'] == 'systemd'
 
 - name: Daemon-reload VLagent service # noqa: no-handler
   become: true
@@ -74,9 +85,30 @@
   when: config_template is changed
   changed_when: config_template is changed
 
+- name: Copy VLagent OpenRC init script
+  ansible.builtin.template:
+    src: vlagent.openrc.j2
+    dest: "/etc/init.d/{{ vlagent_service_name }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart VLagent service
+  when: ansible_facts['service_mgr'] == 'openrc'
+
+- name: Copy VLagent OpenRC conf.d file
+  ansible.builtin.template:
+    src: vlagent.confd.j2
+    dest: "/etc/conf.d/{{ vlagent_service_name }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: "{{ vlagent_ansible_no_log }}"
+  notify: Restart VLagent service
+  when: ansible_facts['service_mgr'] == 'openrc'
+
 - name: Ensure VLagent service is enabled on boot
   become: true
-  ansible.builtin.systemd:
+  ansible.builtin.service:
     name: "{{ vlagent_service_name }}"
     enabled: true
 

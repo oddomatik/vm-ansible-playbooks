@@ -1,0 +1,68 @@
+service:
+  "vic-vlagent":
+    enabled: true
+    running: true
+
+port:
+  tcp:9429:
+    listening: true
+
+user:
+  vic_vl_agent:
+    exists: true
+    shell: /sbin/nologin
+
+file:
+  /etc/init.d/vic-vlagent:
+    exists: true
+    mode: "0755"
+    owner: root
+    group: root
+    contains:
+      - '/^#!\/sbin\/openrc-run$/'
+      - '/^supervisor="supervise-daemon"$/'
+      - '/^command="\/usr\/local\/bin\/vlagent-prod"$/'
+  /etc/conf.d/vic-vlagent:
+    exists: true
+    mode: "0600"
+    owner: root
+    group: root
+    contains:
+      - "/^command_user=vic_vl_agent:vic_vl_agent$/"
+      - "/^command_args='-envflag\\.enable --remoteWrite\\.url=http:\\/\\/url1\\/internal\\/insert /"
+      - "/^envflag_files='\\/etc\\/default\\/vic-vlagent\\.env \\/etc\\/default\\/vic-vlagent'$/"
+  /etc/default/vic-vlagent.env:
+    exists: true
+    mode: "0600"
+    owner: root
+    group: root
+    contains:
+      - "/^http_pathPrefix='\\/vlagent'$/"
+  /etc/default/vic-vlagent:
+    exists: true
+    mode: "0600"
+    owner: root
+    group: root
+    # Seeded by converge.yml before the role ran; still here, so the role's
+    # touch task preserved pre-existing content.
+    contains:
+      - "/^http_pathPrefix='\\/override'$/"
+  # The systemd unit must not be created on an OpenRC host.
+  /etc/systemd/system/vic-vlagent.service:
+    exists: false
+
+# Both env files set http_pathPrefix: the role's to /vlagent, the user-managed one
+# to /override. The init script sources the role's file first, so /override
+# must win, as it does with systemd. -http.pathPrefix is only ever supplied
+# through these files, so a 200 here proves both that the init script sourced
+# them and that the user-managed file overrode the role's.
+http:
+  "http://127.0.0.1:9429/override/health":
+    status: 200
+
+# The binary has to run as the service user, not as root.
+command:
+  "ps -o user,args | grep '[v]lagent-prod'":
+    exit-status: 0
+    stdout:
+      - "/^vic_vl_a/"
