@@ -1,8 +1,8 @@
 ---
-- name: Assert usage of systemd as an init system
+- name: Assert usage of a supported init system
   ansible.builtin.assert:
-    that: ansible_facts['service_mgr'] == 'systemd'
-    msg: "This role only works with systemd"
+    that: ansible_facts['service_mgr'] in ['systemd', 'openrc']
+    msg: "This role only works with systemd or OpenRC"
 
 - name: Assert envflag data is unset when envflag support is disabled
   ansible.builtin.assert:
@@ -18,10 +18,12 @@
   changed_when: false
   check_mode: false
   register: __systemd_version
+  when: ansible_facts['service_mgr'] == 'systemd'
 
 - name: Set systemd version fact
   ansible.builtin.set_fact:
     vtagent_systemd_version: "{{ __systemd_version.stdout_lines[0].split(' ')[1] }}"
+  when: ansible_facts['service_mgr'] == 'systemd'
 
 - name: Check if VTagent is installed
   ansible.builtin.stat:

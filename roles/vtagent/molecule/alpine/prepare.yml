@@ -1,0 +1,22 @@
+---
+# The alpine image ships without Python, GNU tar (needed by the unarchive
+# module) and OpenRC, so bootstrap them with the raw module first.
+- name: Prepare
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Install Python, GNU tar and OpenRC
+      ansible.builtin.raw: apk add --no-cache python3 tar openrc
+      changed_when: true
+
+    # OpenRC refuses to manage services when it did not boot the system, which is
+    # the case in a container, unless this file exists.
+    - name: Mark OpenRC as running
+      ansible.builtin.raw: mkdir -p /run/openrc && touch /run/openrc/softlevel
+      changed_when: true
+
+    # converge.yml seeds the user-managed env file in /etc/default before the
+    # role runs, and Alpine has no /etc/default.
+    - name: Create /etc/default
+      ansible.builtin.raw: mkdir -p /etc/default
+      changed_when: true

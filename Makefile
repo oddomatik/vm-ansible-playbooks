@@ -4,7 +4,7 @@ ROLES := vmsingle vmagent vmalert vminsert vmstorage vmselect vmauth vlsingle vl
 ENTERPRISE_ROLES := vmsingle vmagent vmalert vminsert vmstorage vmselect vmauth vlsingle vlagent
 
 # Roles that support OpenRC and have an alpine scenario
-ALPINE_ROLES := vmsingle vmagent vmalert vlagent
+ALPINE_ROLES := vmsingle vmagent vmalert vlagent vtagent
 
 init-venv:
 	python3 -m venv .venv; \
