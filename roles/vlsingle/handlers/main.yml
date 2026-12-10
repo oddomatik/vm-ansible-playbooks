@@ -2,7 +2,7 @@
 ---
 - name: Restart VictoriaLogs service
   become: true
-  ansible.builtin.systemd:
+  ansible.builtin.service:
     name: "{{ vlsingle_service_name }}"
     state: restarted
   when: not ansible_check_mode

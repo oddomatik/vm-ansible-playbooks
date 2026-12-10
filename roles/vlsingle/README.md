@@ -1,6 +1,6 @@
 # VL single
 
-Installs VictoriaLogs single binary running with systemd
+Installs VictoriaLogs single binary running with systemd or OpenRC
 
 ## Parameters
 
@@ -21,7 +21,7 @@ See full list at [defaults.yml](./defaults/main.yml)
 | vlsingle_bin_dir                       | Location for binary file.                                                                                                           | `/usr/local/bin`                                                                                                                                                                                |
 | vlsingle_data_dir                      | Directory to store data configs.                                                                                                    | `/var/lib/victoria-logs/`                                                                                                                                                                        |
 | vlsingle_retention_period              | Data retention period, passed verbatim to VictoriaLogs as `-retentionPeriod`. With no unit suffix the value is counted in months; see the [retention docs](https://docs.victoriametrics.com/victorialogs/#retention) for the supported unit suffixes. | `12`                                                                                                                                                                                            |
-| vlsingle_max_open_files                | Open files limit for the service (systemd `LimitNOFILE`).                                                                          | `2097152`                                                                                                                                                                                       |
+| vlsingle_max_open_files                | Open files limit for the service (systemd `LimitNOFILE`, OpenRC `rc_ulimit`, capped by `fs.nr_open`).                              | `2097152`                                                                                                                                                                                       |
 | vlsingle_service_args                  | Passes options defined above to VictoriaLogs single.                                                                                | see [defaults.yml](./defaults/main.yml)                                                                                                                                                          |
 | vlsingle_service_envflag_enabled       | Enable usage of environment variables for configuration. Read more: [docs](https://docs.victoriametrics.com/#environment-variables) | `false`                                                                                                                                                                                          |
 | vlsingle_service_envflag_data          | Flags data to pass to service                                                                                                       | see [defaults.yml](./defaults/main.yml)                                                                                                                                                          |
@@ -72,3 +72,16 @@ vlsingle_service_envflag_enabled: "true"
 vlsingle_service_envflag_data:
   - "retention_maxDiskSpaceUsageBytes=10GB"  # corresponds to -retention.maxDiskSpaceUsageBytes flag
 ```
+
+## OpenRC
+
+On hosts where Ansible detects OpenRC (`ansible_service_mgr` is `openrc`, for example Alpine Linux) the role installs:
+
+- `/etc/init.d/{{ vlsingle_service_name }}` - init script which runs the binary with `supervise-daemon`, so that it is restarted after a crash, and sends its output to syslog.
+- `/etc/conf.d/{{ vlsingle_service_name }}` - settings rendered from the role variables: the user and group, the command line from `vlsingle_service_args` and the open files limit. Mode `0600`, since it also holds the environment variables.
+
+The service user is created with the `/sbin/nologin` shell. `vlsingle_service_envflag_data` entries are exported from the conf.d file, and `vlsingle_service_envflag_file` is sourced by the init script after them, so it must use shell syntax (`KEY=value` or `KEY='value'`, no spaces around `=`). The `/etc/default` directory is created if it is missing.
+
+The systemd specific hardening options (`ProtectSystem`, `ProtectHome` and similar) have no OpenRC equivalent; the service only gets `no_new_privs`.
+
+Ansible needs Python and GNU tar on the target host: `apk add python3 tar`.

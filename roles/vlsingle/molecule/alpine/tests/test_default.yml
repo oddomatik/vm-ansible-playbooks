@@ -1,0 +1,51 @@
+service:
+  "victorialogs":
+    enabled: true
+    running: true
+
+port:
+  tcp:9428:
+    listening: true
+
+user:
+  victorialogs:
+    exists: true
+    shell: /sbin/nologin
+
+group:
+  victorialogs:
+    exists: true
+
+file:
+  /etc/init.d/victorialogs:
+    exists: true
+    mode: "0755"
+    owner: root
+    group: root
+    contains:
+      - '/^#!\/sbin\/openrc-run$/'
+      - '/^supervisor="supervise-daemon"$/'
+      - '/^command="\/usr\/local\/bin\/victoria-logs-prod"$/'
+  /etc/conf.d/victorialogs:
+    exists: true
+    mode: "0600"
+    owner: root
+    group: root
+    contains:
+      - "/^command_user=victorialogs:victorialogs$/"
+      - "/^command_args='.*-storageDataPath=\\/tmp\\/victoria-logs\\/ .*-retentionPeriod=6/"
+      - "/^rc_ulimit=\"-n [0-9]+\"$/"
+  # The systemd unit must not be created on an OpenRC host.
+  /etc/systemd/system/victorialogs.service:
+    exists: false
+
+http:
+  "http://127.0.0.1:9428/health":
+    status: 200
+
+# The binary has to run as the service user, not as root.
+command:
+  "ps -o user,args | grep '[v]ictoria-logs-prod'":
+    exit-status: 0
+    stdout:
+      - "/^victoria /"
