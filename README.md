@@ -71,6 +71,15 @@ Collection includes the following roles:
 See [cluster](playbooks/cluster.yml), [vlcluster](playbooks/vlcluster.yml), [vtcluster](playbooks/vtcluster.yml), [vmsingle](playbooks/vmsingle.yml) and the high availability ([vlsingle-ha](playbooks/vlsingle-ha.yml), [vlcluster-ha](playbooks/vlcluster-ha.yml), [vtsingle-ha](playbooks/vtsingle-ha.yml), [vtcluster-ha](playbooks/vtcluster-ha.yml)) playbooks for examples of how to use these
 roles.
 
+## Supported init systems
+
+The roles manage services with systemd. The [vmsingle](./roles/vmsingle) and [vmagent](./roles/vmagent) roles also
+support OpenRC (for example, Alpine Linux): they install an init script in `/etc/init.d` and its settings in
+`/etc/conf.d`, run the service under `supervise-daemon` and log to syslog. The init system is detected with the
+`ansible_service_mgr` fact. Other roles still require systemd.
+
+On Alpine, the target host needs Python and GNU tar (`apk add python3 tar`) for Ansible to unpack the release archives.
+
 ## Cluster deployment
 
 - [VictoriaMetrics cluster deployment](./docs/victoriametrics-cluster.md) — metrics cluster with vminsert, vmstorage, vmselect and vmauth

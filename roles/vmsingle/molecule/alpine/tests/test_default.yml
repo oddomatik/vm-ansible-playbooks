@@ -1,0 +1,53 @@
+service:
+  "victoriametrics":
+    enabled: true
+    running: true
+
+port:
+  tcp:8428:
+    listening: true
+  tcp:12345:
+    listening: true
+
+user:
+  victoriametrics:
+    exists: true
+    shell: /sbin/nologin
+
+group:
+  victoriametrics:
+    exists: true
+
+file:
+  /etc/init.d/victoriametrics:
+    exists: true
+    mode: "0755"
+    owner: root
+    group: root
+    contains:
+      - '/^#!\/sbin\/openrc-run$/'
+      - '/^supervisor="supervise-daemon"$/'
+      - '/^command="\/usr\/local\/bin\/victoria-metrics-prod"$/'
+  /etc/conf.d/victoriametrics:
+    exists: true
+    mode: "0600"
+    owner: root
+    group: root
+    contains:
+      - "/^command_user=victoriametrics:victoriametrics$/"
+      - "/^command_args='.*-envflag\\.enable .*-retentionPeriod=6 /"
+      - "/^rc_ulimit=\"-n [0-9]+\"$/"
+      - "/^export graphiteListenAddr=127\\.0\\.0\\.1:12345$/"
+      - "/^envflag_files=\\/etc\\/default\\/victoriametrics$/"
+  /etc/default/victoriametrics:
+    exists: true
+  # The systemd unit must not be created on an OpenRC host.
+  /etc/systemd/system/victoriametrics.service:
+    exists: false
+
+# The binary has to run as the service user, not as root.
+command:
+  "ps -o user,args | grep '[v]ictoria-metrics-prod'":
+    exit-status: 0
+    stdout:
+      - "/^victoria /"

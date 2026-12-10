@@ -1,6 +1,6 @@
 # VM single
 
-Installs VictoriaMetrics single binary running with systemd
+Installs VictoriaMetrics single binary running with systemd or OpenRC
 
 ## Parameters
 
@@ -24,7 +24,7 @@ See full list at [defaults.yml](./defaults/main.yml)
 | vmsingle_self_scrape_interval               | Scrape interval for VictoriaMetrics self-monitoring (`-selfScrapeInterval`).                                                       | `30s`                                                                                                                                        |
 | vmsingle_retention_period                   | Data retention period, passed verbatim to VictoriaMetrics as `-retentionPeriod`. With no unit suffix the value is counted in months; see the [retention docs](https://docs.victoriametrics.com/#retention) for the supported unit suffixes. | `12`                                                                                                                                        |
 | vmsingle_search_max_unique_timeseries       | Max unique time series a single query may process (`-search.maxUniqueTimeseries`).                                                 | `900000`                                                                                                                                    |
-| vmsingle_max_open_files                     | Open files limit for the service (systemd `LimitNOFILE`).                                                                          | `2097152`                                                                                                                                   |
+| vmsingle_max_open_files                     | Open files limit for the service (systemd `LimitNOFILE`, OpenRC `rc_ulimit`, capped by `fs.nr_open`).                              | `2097152`                                                                                                                                   |
 | vmsingle_backup_enabled                     | Enable usage of `vmbackup` to backup to S3 .                                                                                        | `false`                                                                                                                                       |
 | vmsingle_backup_destination                 | S3 backups destination.                                                                                                             | `s3://`                                                                                                                                       |
 | vmsingle_backup_cron_minute                 | Backups schedule cron minute.                                                                                                       | `0`                                                                                                                                           |
@@ -103,3 +103,16 @@ vmsingle_service_envflag_enabled: "true"
 vmsingle_service_envflag_data:
   - "search_maxUniqueTimeseries=900000"  # corresponds to -search.maxUniqueTimeseries flag
 ```
+
+## OpenRC
+
+On hosts where Ansible detects OpenRC (`ansible_service_mgr` is `openrc`, for example Alpine Linux) the role installs:
+
+- `/etc/init.d/{{ vmsingle_service_name }}` - init script which runs the binary with `supervise-daemon`, so that it is restarted after a crash, and sends its output to syslog.
+- `/etc/conf.d/{{ vmsingle_service_name }}` - settings rendered from the role variables: the user and group, the command line from `vmsingle_service_args` and the open files limit. Mode `0600`, since it also holds the environment variables.
+
+The service user is created with the `/sbin/nologin` shell. `vmsingle_service_envflag_data` entries are exported from the conf.d file, and `vmsingle_service_envflag_file` is sourced by the init script after them, so it must use shell syntax (`KEY=value` or `KEY='value'`, no spaces around `=`). The `/etc/default` directory is created if it is missing.
+
+The systemd specific hardening options (`ProtectSystem`, `ProtectHome` and similar) have no OpenRC equivalent; the service only gets `no_new_privs`.
+
+Ansible needs Python and GNU tar on the target host: `apk add python3 tar`.

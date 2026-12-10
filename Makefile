@@ -3,6 +3,9 @@ ROLES := vmsingle vmagent vmalert vminsert vmstorage vmselect vmauth vlsingle vl
 # Roles that have enterprise scenarios (vtsingle and vtagent don't)
 ENTERPRISE_ROLES := vmsingle vmagent vmalert vminsert vmstorage vmselect vmauth vlsingle vlagent
 
+# Roles that support OpenRC and have an alpine scenario
+ALPINE_ROLES := vmsingle vmagent
+
 init-venv:
 	python3 -m venv .venv; \
 	. .venv/bin/activate; \
@@ -68,6 +71,9 @@ molecule-destroy-vmsingle-enterprise-license:
 $(foreach role,$(ROLES),$(eval $(call role-scenario-targets,$(role),proxy)))
 $(foreach role,$(ROLES),$(eval $(call role-scenario-targets,$(role),download-to-control)))
 
+# Generate alpine (OpenRC) targets for the roles which support it
+$(foreach role,$(ALPINE_ROLES),$(eval $(call role-scenario-targets,$(role),alpine)))
+
 # =============================================================================
 # Aggregate default/enterprise targets for debian/rocky
 # =============================================================================
@@ -76,11 +82,13 @@ molecule-converge: $(addprefix molecule-converge-,$(ROLES))
 molecule-converge-enterprise: $(addprefix molecule-converge-,$(addsuffix -enterprise,$(ENTERPRISE_ROLES)))
 molecule-converge-proxy: $(addprefix molecule-converge-,$(addsuffix -proxy,$(ROLES)))
 molecule-converge-download-to-control: $(addprefix molecule-converge-,$(addsuffix -download-to-control,$(ROLES)))
+molecule-converge-alpine: $(addprefix molecule-converge-,$(addsuffix -alpine,$(ALPINE_ROLES)))
 
 molecule-destroy: $(addprefix molecule-destroy-,$(ROLES)) molecule-destroy-cluster-integration molecule-destroy-vlcluster-integration molecule-destroy-vtcluster-integration molecule-destroy-ha-integration
 molecule-destroy-enterprise: $(addprefix molecule-destroy-,$(addsuffix -enterprise,$(ENTERPRISE_ROLES))) molecule-destroy-cluster-integration-enterprise
 molecule-destroy-proxy: $(addprefix molecule-destroy-,$(addsuffix -proxy,$(ROLES)))
 molecule-destroy-download-to-control: $(addprefix molecule-destroy-,$(addsuffix -download-to-control,$(ROLES)))
+molecule-destroy-alpine: $(addprefix molecule-destroy-,$(addsuffix -alpine,$(ALPINE_ROLES)))
 
 molecule-converge-selinux:
 	MOLECULE_DISTRO=rockylinux10 $(MAKE) molecule-converge

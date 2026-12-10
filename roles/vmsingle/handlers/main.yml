@@ -2,6 +2,6 @@
 ---
 - name: Restart VictoriaMetrics service
   become: true
-  ansible.builtin.systemd:
+  ansible.builtin.service:
     name: "{{ vmsingle_service_name }}"
     state: restarted

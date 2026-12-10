@@ -1,0 +1,19 @@
+---
+# The alpine image ships without Python, GNU tar (needed by the unarchive
+# module) and OpenRC, so bootstrap them with the raw module first.
+- name: Prepare
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Install Python, GNU tar and OpenRC
+      ansible.builtin.raw: apk add --no-cache python3 tar openrc
+      changed_when: true
+
+    # OpenRC refuses to manage services when it did not boot the system, which is
+    # the case in a container, unless this file exists.
+    - name: Mark OpenRC as running
+      ansible.builtin.raw: mkdir -p /run/openrc && touch /run/openrc/softlevel
+      changed_when: true
+
+- name: Prepare scrape config files
+  ansible.builtin.import_playbook: ../default/prepare.yml

@@ -1,0 +1,24 @@
+---
+lint: |
+  yamllint .
+  ansible-lint .
+dependency:
+  name: galaxy
+  enabled: false
+driver:
+  name: docker
+platforms:
+  - name: vmagent-alpine-${MOLECULE_ALPINE_VERSION:-3.23}
+    image: "alpine:${MOLECULE_ALPINE_VERSION:-3.23}"
+    # PID 1 has to be a shell: Ansible takes the name of PID 1 as the init
+    # system when it is not "init" or a shell, and would not detect OpenRC.
+    command: "sh -c 'while true; do sleep 10000; done'"
+    pre_build_image: true
+provisioner:
+  name: ansible
+  env:
+    ANSIBLE_ROLES_PATH: ../../../
+  playbooks:
+    converge: ../default/converge.yml
+verifier:
+  name: ansible

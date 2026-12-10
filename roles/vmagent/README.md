@@ -33,9 +33,9 @@ The following table lists the configurable parameters of the roles and their def
 | vmagent_scrape_config_prune_stale   | Remove files from the target `configs/` dir which no longer exist in the local dir.                                        | `false`                                                                                               |
 | vmagent_aggregation_config          | Stream aggregation configuration                                                                                           | []                                                                                                    |
 | vmagent_install_download_to_control | Whether use control or remote host to download installation archive                                                        | false                                                                                                  |
-| vmagent_exec_start_post             | Post start hook for systemd unit.                                                                                         | `""`                                                                                                  |
-| vmagent_exec_stop                   | Stop command for systemd unit.                                                                                            | `""`                                                                                                  |
-| vmagent_systemd_protect_home        | Configure Systemd home protection. See See https://www.freedesktop.org/software/systemd/man/systemd.exec.html#ProtectHome= | `"yes"`                                                                                               |
+| vmagent_exec_start_post             | Post start hook (systemd `ExecStartPost`, OpenRC `start_post`).                                                           | `""`                                                                                                  |
+| vmagent_exec_stop                   | Stop command (systemd `ExecStop`, OpenRC `stop_pre`).                                                                     | `""`                                                                                                  |
+| vmagent_systemd_protect_home        | Configure Systemd home protection. Ignored with OpenRC. See See https://www.freedesktop.org/software/systemd/man/systemd.exec.html#ProtectHome= | `"yes"`                                                                                               |
 | vmagent_service_envflag_enabled     | Enable usage of environment variables for configuration. Read more: [docs](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/#environment-variables) | `"false"`                                                             |
 | vmagent_service_envflag_data        | Flags data to pass to service                                                                                              | `[]`                                                                                                  |
 | vmagent_service_envflag_data_file   | Role-managed env file holding the entries above. Rewritten on every run.                                                   | `/etc/default/{{ vmagent_service_name }}.env`                                                         |
@@ -111,8 +111,21 @@ Command-line flags win over environment variables, and the role renders every `v
 | `vmagent_service_envflag_data_file` | `/etc/default/{{ vmagent_service_name }}.env` | the role, rewritten on every run | `vmagent_service_envflag_data` |
 | `vmagent_service_envflag_file` | `/etc/default/{{ vmagent_service_name }}` | you | anything you put there |
 
-The role rewrites the first file on every run and lists it before the second, so a key set in your file overrides the same key coming from `vmagent_service_envflag_data`. Put secrets in `vmagent_service_envflag_file` - the role never reads or rewrites it. The two paths must differ, and the role asserts it. Both files are kept at mode `0600` owned by `root:root`; neither parent directory is created for you.
+The role rewrites the first file on every run and lists it before the second, so a key set in your file overrides the same key coming from `vmagent_service_envflag_data`. Put secrets in `vmagent_service_envflag_file` - the role never reads or rewrites it. The two paths must differ, and the role asserts it. Both files are kept at mode `0600` owned by `root:root`; neither parent directory is created for you, except on OpenRC hosts where `/etc/default` does not exist by default.
 
 Each `vmagent_service_envflag_data` entry must be a single-line `KEY=value` string whose key matches `[A-Za-z_][A-Za-z0-9_]*` and whose value contains no `'`. The role asserts this and reports the 1-based positions of the offending entries rather than their values, which can hold secrets.
 
 Editing `vmagent_service_envflag_file` out of band does not notify the restart handler - restart the service yourself after changing it.
+
+## OpenRC
+
+On hosts where Ansible detects OpenRC (`ansible_service_mgr` is `openrc`, for example Alpine Linux) the role installs:
+
+- `/etc/init.d/{{ vmagent_service_name }}` - init script which runs the binary with `supervise-daemon`, so that it is restarted after a crash, and sends its output to syslog.
+- `/etc/conf.d/{{ vmagent_service_name }}` - settings rendered from the role variables: the user and group, the command line from `vmagent_service_args` and the env files to read. Mode `0600`.
+
+The service user is created with the `/sbin/nologin` shell. The init script sources the two env files in the order described above, so both must use shell syntax (`KEY=value` or `KEY='value'`, no spaces around `=`). `vmagent_exec_start_post` and `vmagent_exec_stop` run as root, not as the service user.
+
+The systemd specific hardening options (`ProtectSystem`, `ProtectHome` and similar) have no OpenRC equivalent; the service only gets `no_new_privs`.
+
+Ansible needs Python and GNU tar on the target host: `apk add python3 tar`.

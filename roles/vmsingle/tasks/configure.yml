@@ -2,6 +2,13 @@
 - name: Configure env
   when: vmsingle_service_envflag_enabled | bool
   block:
+    - name: Ensure existence of envfile directory
+      ansible.builtin.file:
+        path: "{{ vmsingle_service_envflag_file | dirname }}"
+        state: directory
+        mode: "0755"
+      when: ansible_facts['service_mgr'] == 'openrc'
+
     - name: Check envfile presence
       ansible.builtin.stat:
         path: "{{ vmsingle_service_envflag_file }}"
@@ -27,6 +34,7 @@
     mode: "0644"
   register: config_template
   no_log: "{{ vmsingle_ansible_no_log }}"
+  when: ansible_facts['service_mgr'] == 'systemd'
 
 - name: Daemon-reload VictoriaMetrics service
   become: true
@@ -37,9 +45,39 @@
   when: config_template is changed  # noqa: no-handler
   changed_when: config_template is changed
 
+# OpenRC only warns when rc_ulimit cannot be applied and the service keeps
+# the default limit. Cap the value by the kernel maximum (fs.nr_open, 1048576 by
+# default), which systemd raises on its own but OpenRC does not.
+- name: Get the kernel limit of open files per process
+  ansible.builtin.slurp:
+    src: /proc/sys/fs/nr_open
+  register: vmsingle_nr_open
+  when: ansible_facts['service_mgr'] == 'openrc'
+
+- name: Copy VictoriaMetrics OpenRC init script
+  ansible.builtin.template:
+    src: victoriametrics.openrc.j2
+    dest: "/etc/init.d/{{ vmsingle_service_name }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart VictoriaMetrics service
+  when: ansible_facts['service_mgr'] == 'openrc'
+
+- name: Copy VictoriaMetrics OpenRC conf.d file
+  ansible.builtin.template:
+    src: victoriametrics.confd.j2
+    dest: "/etc/conf.d/{{ vmsingle_service_name }}"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart VictoriaMetrics service
+  no_log: "{{ vmsingle_ansible_no_log }}"
+  when: ansible_facts['service_mgr'] == 'openrc'
+
 - name: Ensure VictoriaMetrics service is enabled on boot
   become: true
-  ansible.builtin.systemd:
+  ansible.builtin.service:
     name: "{{ vmsingle_service_name }}"
     enabled: true
 

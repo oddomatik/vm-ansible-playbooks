@@ -1,0 +1,69 @@
+service:
+  "vic-vmagent":
+    enabled: true
+    running: true
+
+port:
+  tcp:8429:
+    listening: true
+
+user:
+  vic_vm_agent:
+    exists: true
+    shell: /sbin/nologin
+
+file:
+  /etc/init.d/vic-vmagent:
+    exists: true
+    mode: "0755"
+    owner: root
+    group: root
+    contains:
+      - '/^#!\/sbin\/openrc-run$/'
+      - '/^supervisor="supervise-daemon"$/'
+      - '/^command="\/usr\/local\/bin\/vmagent-prod"$/'
+  /etc/conf.d/vic-vmagent:
+    exists: true
+    mode: "0600"
+    owner: root
+    group: root
+    contains:
+      - "/^command_user=vic_vm_agent:vic_vm_agent$/"
+      - "/^command_args='-envflag\\.enable --remoteWrite\\.url=http:\\/\\/url1\\/api\\/v1\\/write --remoteWrite\\.url=http:\\/\\/url2\\/api\\/v1\\/write /"
+      - "/^envflag_files='\\/etc\\/default\\/vic-vmagent\\.env \\/etc\\/default\\/vic-vmagent'$/"
+  /opt/vic-vmagent/configs/extra.yml:
+    exists: true
+    contains:
+      - "job_name: molecule-extra"
+  /opt/vic-vmagent/configs/stale.yml:
+    exists: false
+  /opt/vic-vmagent/config.yml:
+    exists: true
+  /etc/default/vic-vmagent.env:
+    exists: true
+    mode: "0600"
+    owner: root
+    group: root
+    contains:
+      - "/^http_pathPrefix='\\/vmagent'$/"
+  /etc/default/vic-vmagent:
+    exists: true
+    mode: "0600"
+    owner: root
+    group: root
+  # The systemd unit must not be created on an OpenRC host.
+  /etc/systemd/system/vic-vmagent.service:
+    exists: false
+
+# Proves the environment variable reached the binary: -http.pathPrefix is only
+# ever supplied through the env file, so a 200 here means the init script
+# sourced it.
+http:
+  "http://127.0.0.1:8429/vmagent/health":
+    status: 200
+
+command:
+  "ps -o user,args | grep '[v]magent-prod'":
+    exit-status: 0
+    stdout:
+      - "/^vic_vm_a/"
