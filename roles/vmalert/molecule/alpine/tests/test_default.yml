@@ -1,0 +1,64 @@
+service:
+  "vic-vmalert":
+    enabled: true
+    running: true
+
+port:
+  tcp:9431:
+    listening: true
+
+user:
+  vic_vm_alert:
+    exists: true
+    shell: /sbin/nologin
+
+file:
+  /etc/init.d/vic-vmalert:
+    exists: true
+    mode: "0755"
+    owner: root
+    group: root
+    contains:
+      - '/^#!\/sbin\/openrc-run$/'
+      - '/^supervisor="supervise-daemon"$/'
+      - '/^command="\/usr\/local\/bin\/vmalert-prod"$/'
+  /etc/conf.d/vic-vmalert:
+    exists: true
+    mode: "0600"
+    owner: root
+    group: root
+    contains:
+      - "/^command_user=vic_vm_alert:vic_vm_alert$/"
+      - "/^command_args='-envflag\\.enable --httpListenAddr=127\\.0\\.0\\.1:9431 --datasource\\.url=http:\\/\\/localhost:8428 /"
+      - "/^envflag_files='\\/etc\\/default\\/vic-vmalert\\.env \\/etc\\/default\\/vic-vmalert'$/"
+  /opt/vic-vmalert/rules.yml:
+    exists: true
+  /etc/default/vic-vmalert.env:
+    exists: true
+    mode: "0600"
+    owner: root
+    group: root
+    contains:
+      - "/^http_pathPrefix='\\/vmalert'$/"
+  /etc/default/vic-vmalert:
+    exists: true
+    mode: "0600"
+    owner: root
+    group: root
+  # The systemd unit must not be created on an OpenRC host.
+  /etc/systemd/system/vic-vmalert.service:
+    exists: false
+
+# Proves the environment variable reached the binary: -http.pathPrefix is only
+# ever supplied through the env file, so a 200 here means the init script
+# sourced it.
+http:
+  "http://127.0.0.1:9431/vmalert/health":
+    status: 200
+
+# The binary has to run as the service user, not as root.
+command:
+  "ps -o user,args | grep '[v]malert-prod'":
+    exit-status: 0
+    stdout:
+      - "/^vic_vm_a/"

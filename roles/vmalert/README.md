@@ -1,6 +1,6 @@
 # VMalert
 
-Installs `vmalert` as binary running with systemd
+Installs `vmalert` as binary running with systemd or OpenRC
 
 ## Parameters
 
@@ -98,7 +98,7 @@ Command-line flags win over environment variables, and the role renders every `v
 | `vmalert_service_envflag_data_file` | `/etc/default/{{ vmalert_service_name }}.env` | the role, rewritten on every run | `vmalert_service_envflag_data` |
 | `vmalert_service_envflag_file` | `/etc/default/{{ vmalert_service_name }}` | you | anything you put there |
 
-The role rewrites the first file on every run and lists it before the second, so a key set in your file overrides the same key coming from `vmalert_service_envflag_data`. Put secrets in `vmalert_service_envflag_file` - the role never reads or rewrites it. The two paths must differ, and the role asserts it. Both files are kept at mode `0600` owned by `root:root`; neither parent directory is created for you.
+The role rewrites the first file on every run and lists it before the second, so a key set in your file overrides the same key coming from `vmalert_service_envflag_data`. Put secrets in `vmalert_service_envflag_file` - the role never reads or rewrites it. The two paths must differ, and the role asserts it. Both files are kept at mode `0600` owned by `root:root`; neither parent directory is created for you, except on OpenRC hosts where `/etc/default` does not exist by default.
 
 Each `vmalert_service_envflag_data` entry must be a single-line `KEY=value` string whose key matches `[A-Za-z_][A-Za-z0-9_]*` and whose value contains no `'`. The role asserts this and reports the 1-based positions of the offending entries rather than their values, which can hold secrets.
 
@@ -116,3 +116,16 @@ vmalert_service_args:
 ```
 
 When `vmalert_default_rules_enabled` is `false`, the role skips both the rules template and the automatic `-rule` injection, leaving `vmalert_service_args.rule` as the sole source of truth.
+
+## OpenRC
+
+On hosts where Ansible detects OpenRC (`ansible_service_mgr` is `openrc`, for example Alpine Linux) the role installs:
+
+- `/etc/init.d/{{ vmalert_service_name }}` - init script which runs the binary with `supervise-daemon`, so that it is restarted after a crash, and sends its output to syslog.
+- `/etc/conf.d/{{ vmalert_service_name }}` - settings rendered from the role variables: the user and group, the command line from `vmalert_service_args` and the env files to read. Mode `0600`.
+
+The service user is created with the `/sbin/nologin` shell. The init script sources the two env files in the order described above, so both must use shell syntax (`KEY=value` or `KEY='value'`, no spaces around `=`).
+
+The systemd specific hardening options (`ProtectSystem`, `ProtectHome` and similar) have no OpenRC equivalent; the service only gets `no_new_privs`.
+
+Ansible needs Python and GNU tar on the target host: `apk add python3 tar`.

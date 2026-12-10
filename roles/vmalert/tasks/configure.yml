@@ -35,6 +35,16 @@
           path discards whatever you keep in vmalert_service_envflag_file - including
           secrets - and collapses the override the two-file layout provides.
 
+    - name: Ensure existence of envflag file directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ vmalert_service_envflag_data_file | dirname }}"
+        - "{{ vmalert_service_envflag_file | dirname }}"
+      when: ansible_facts['service_mgr'] == 'openrc'
+
     - name: Configure envflag data file
       ansible.builtin.template:
         src: envflag.env.j2
@@ -66,6 +76,7 @@
   register: config_template
   notify: Restart VMalert service
   no_log: "{{ vmalert_ansible_no_log }}"
+  when: ansible_facts['service_mgr'] == 'systemd'
 
 - name: Daemon-reload VMalert service # noqa: no-handler
   become: true
@@ -74,9 +85,30 @@
   when: config_template is changed
   changed_when: config_template is changed
 
+- name: Copy VMalert OpenRC init script
+  ansible.builtin.template:
+    src: vmalert.openrc.j2
+    dest: "/etc/init.d/{{ vmalert_service_name }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart VMalert service
+  when: ansible_facts['service_mgr'] == 'openrc'
+
+- name: Copy VMalert OpenRC conf.d file
+  ansible.builtin.template:
+    src: vmalert.confd.j2
+    dest: "/etc/conf.d/{{ vmalert_service_name }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: "{{ vmalert_ansible_no_log }}"
+  notify: Restart VMalert service
+  when: ansible_facts['service_mgr'] == 'openrc'
+
 - name: Ensure VMalert service is enabled on boot
   become: true
-  ansible.builtin.systemd:
+  ansible.builtin.service:
     name: "{{ vmalert_service_name }}"
     enabled: true
   ignore_errors: '{{ ansible_check_mode }}'
