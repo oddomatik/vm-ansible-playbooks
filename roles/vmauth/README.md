@@ -24,11 +24,11 @@ The following table lists the configurable parameters of the roles and their def
 | vmauth_bin_dir                     | Location for binary file                                                                                                   | `/usr/local/bin`                                                                                   |
 | vmauth_config                      | Config parameters to be passed via environment variables                                                                   | `{}`                                                                                               |
 | vmauth_service_args                | Extra command-line flags for vmauth, passed as-is.                                                                         | `{}`                                                                                               |
-| vmauth_exec_start_post             | Post start hook for systemd unit                                                                                           | `""`                                                                                               |
-| vmauth_exec_stop                   | Stop command for systemd unit                                                                                              | `""`                                                                                               |
+| vmauth_exec_start_post             | Post start hook (systemd `ExecStartPost`, OpenRC `start_post`).                                                            | `""`                                                                                               |
+| vmauth_exec_stop                   | Stop command (systemd `ExecStop`, OpenRC `stop_pre`).                                                                      | `""`                                                                                               |
 | vmauth_auth_config                 | vmauth authentication config.                                                                                              | See [defaults.yml](./defaults/main.yml)                                                            |
 | vmauth_install_download_to_control | Whether use control or remote host to download installation archive                                                        | `false`                                                                                             |
-| vmauth_systemd_protect_home        | Configure Systemd home protection. See See https://www.freedesktop.org/software/systemd/man/systemd.exec.html#ProtectHome= | `"yes"`                                                                                            |
+| vmauth_systemd_protect_home        | Configure Systemd home protection. Ignored with OpenRC. See See https://www.freedesktop.org/software/systemd/man/systemd.exec.html#ProtectHome= | `"yes"`                                                                                            |
 | vmauth_ansible_no_log              | Hide output (including `--diff`) of tasks that render files which may contain secrets. Falls back to `vm_ansible_no_log`, which sets it for all roles at once | `true`                                                                                             |
 | vm_proxy_http                      | Sets environment for downloading archive                                                                                   | `""`                                                                                               |
 | vm_proxy_https                     | Sets environment for downloading archive                                                                                   | `""`                                                                                               |
@@ -54,3 +54,18 @@ vmauth_service_args:
 ## Config reload
 
 Changes to `auth.yaml` trigger a config reload (`systemctl reload vmauth`) via SIGHUP instead of a full service restart, as described in the [vmauth documentation](https://docs.victoriametrics.com/vmauth/#how-to-reload-the-config). Changes to the systemd unit file or environment file (`vmauth.conf`) still trigger a full service restart.
+
+## OpenRC
+
+On hosts where Ansible detects OpenRC (`ansible_service_mgr` is `openrc`, for example Alpine Linux) the role installs:
+
+- `/etc/init.d/{{ vmauth_service_name }}` - init script which runs the binary with `supervise-daemon`, so that it is restarted after a crash, and sends its output to syslog. `rc-service vmauth reload` sends `SIGHUP`, like `systemctl reload`.
+- `/etc/conf.d/{{ vmauth_service_name }}` - settings rendered from the role variables: the user and group, the command line from `vmauth_service_args` and `vmauth_config` exported as environment variables. Mode `0600`.
+
+`{{ vmauth_config_dir }}/vmauth.conf` is not written on OpenRC hosts; `vmauth_config` goes to the conf.d file instead, with each value quoted for the shell. A `.` in a `vmauth_config` key is replaced with `_`, since shell variable names cannot contain dots.
+
+The service user is created with the `/sbin/nologin` shell. `vmauth_exec_start_post` and `vmauth_exec_stop` run as root, not as the service user.
+
+The systemd specific hardening options (`ProtectSystem`, `ProtectHome` and similar) have no OpenRC equivalent; the service only gets `no_new_privs`.
+
+Ansible needs Python and GNU tar on the target host: `apk add python3 tar`.

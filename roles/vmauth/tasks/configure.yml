@@ -7,10 +7,32 @@
     group: root
     mode: "0644"
   notify: Restart vmauth service
+  when: ansible_facts['service_mgr'] == 'systemd'
 
-- name: "Systemd | ensure vmauth service is enabled" # noqa: no-handler
+- name: "OpenRC | Copy vmauth init script"
+  ansible.builtin.template:
+    src: vmauth.openrc.j2
+    dest: "/etc/init.d/{{ vmauth_service_name }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart vmauth service
+  when: ansible_facts['service_mgr'] == 'openrc'
+
+- name: "OpenRC | Copy vmauth conf.d file"
+  ansible.builtin.template:
+    src: vmauth.confd.j2
+    dest: "/etc/conf.d/{{ vmauth_service_name }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: "{{ vmauth_ansible_no_log }}"
+  notify: Restart vmauth service
+  when: ansible_facts['service_mgr'] == 'openrc'
+
+- name: "Ensure vmauth service is enabled" # noqa: no-handler
   become: true
-  ansible.builtin.systemd:
+  ansible.builtin.service:
     name: "{{ vmauth_service_name }}"
     enabled: true
 
@@ -43,3 +65,4 @@
     group: "{{ vmauth_system_group }}"
     mode: "0600"
   notify: Restart vmauth service
+  when: ansible_facts['service_mgr'] == 'systemd'

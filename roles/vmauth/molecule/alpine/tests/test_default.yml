@@ -1,0 +1,50 @@
+service:
+  "vmauth":
+    enabled: true
+    running: true
+
+port:
+  tcp:8427:
+    listening: true
+
+user:
+  victoriametrics:
+    exists: true
+    shell: /sbin/nologin
+
+file:
+  /etc/init.d/vmauth:
+    exists: true
+    mode: "0755"
+    owner: root
+    group: root
+    contains:
+      - '/^#!\/sbin\/openrc-run$/'
+      - '/^supervisor="supervise-daemon"$/'
+      - '/^command="\/usr\/local\/bin\/vmauth-prod"$/'
+      - '/^extra_started_commands="reload"$/'
+  /etc/conf.d/vmauth:
+    exists: true
+    mode: "0600"
+    owner: root
+    group: root
+    contains:
+      - "/^command_user=victoriametrics:victoriametrics$/"
+      - "/^command_args='-envflag\\.enable -auth\\.config=\\/opt\\/victoriametrics-vmauth\\/auth\\.yaml'$/"
+  # The systemd unit and its environment file must not be created on an
+  # OpenRC host; the flags are in conf.d instead.
+  /etc/systemd/system/vmauth.service:
+    exists: false
+  /opt/victoriametrics-vmauth/vmauth.conf:
+    exists: false
+
+http:
+  "http://127.0.0.1:8427/health":
+    status: 200
+
+# The binary has to run as the service user, not as root.
+command:
+  "ps -o user,args | grep '[v]mauth-prod'":
+    exit-status: 0
+    stdout:
+      - "/^victoria /"
